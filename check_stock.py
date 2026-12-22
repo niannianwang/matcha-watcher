@@ -13,6 +13,7 @@ we only notify on a *change*, not on every single run.
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -55,9 +56,21 @@ def fetch(url: str) -> str:
         return resp.read().decode("utf-8", errors="ignore")
 
 
-def is_in_stock(html: str) -> bool:
-    """Product page has NO 'out of stock' marker => at least one variant is buyable."""
-    return OUT_OF_STOCK_MARKER not in html
+def read_stock(html: str):
+    """Return True (in stock), False (sold out) or None (the page does not say).
+
+    A missing sold out phrase is not proof of stock. In November 2026 the shop
+    stopped showing the phrase, and every product looked in stock for weeks.
+    """
+    if OUT_OF_STOCK_MARKER in html.lower():
+        return False
+    buttons = [
+        tag for tag in re.findall(r"<(?:button|input)\b[^>]*>", html, re.I)
+        if "single_add_to_cart_button" in tag
+    ]
+    if not buttons:
+        return None
+    return any(not re.search(r"\bdisabled\b", tag.replace('aria-disabled="false"', ""), re.I) for tag in buttons)
 
 
 def load_state() -> dict:
@@ -116,6 +129,7 @@ def main() -> None:
     state = load_state()
     new_state = {}
     changes = []
+    unreadable = []
 
     for name, url in PRODUCTS:
         try:
@@ -126,9 +140,17 @@ def main() -> None:
             new_state[name] = state.get(name, {"in_stock": False, "checked_at": 0})
             continue
 
-        in_stock = is_in_stock(html)
-        was_in_stock = state.get(name, {}).get("in_stock", False)
-        new_state[name] = {"in_stock": in_stock, "checked_at": int(time.time())}
+        old = state.get(name, {})
+        # Entries saved before "readable" existed may be false "in stock" values.
+        was_in_stock = old.get("in_stock", False) if "readable" in old else False
+        in_stock = read_stock(html)
+        if in_stock is None:
+            print(f"{name}: page does not show stock status")
+            unreadable.append(name)
+            new_state[name] = {"in_stock": was_in_stock, "readable": False, "checked_at": int(time.time())}
+            time.sleep(1)
+            continue
+        new_state[name] = {"in_stock": in_stock, "readable": True, "checked_at": int(time.time())}
 
         status = "IN STOCK" if in_stock else "out of stock"
         print(f"{name}: {status}")
@@ -163,6 +185,11 @@ def main() -> None:
             print(f"Notification error (state was still saved): {e}")
     else:
         print("No changes since last check.")
+
+    # Fail the run the first time no page is readable, so GitHub emails the owner.
+    already_known = all(state.get(n, {}).get("readable") is False for n, _ in PRODUCTS)
+    if len(unreadable) == len(PRODUCTS) and not already_known:
+        sys.exit("Could not read stock status on any page. The shop may have changed its site.")
 
 
 if __name__ == "__main__":
