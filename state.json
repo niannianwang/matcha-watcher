@@ -1,46 +1,57 @@
 {
   "Kiwami Choan": {
-    "in_stock": true,
-    "checked_at": 1797903388
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926140
   },
   "Unkaku": {
-    "in_stock": true,
-    "checked_at": 1797903390
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926141
   },
   "Wako": {
-    "in_stock": true,
-    "checked_at": 1797903391
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926142
   },
   "Tenju": {
-    "in_stock": true,
-    "checked_at": 1797903393
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926144
   },
   "Choan": {
-    "in_stock": true,
-    "checked_at": 1797903395
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926145
   },
   "Eiju": {
-    "in_stock": true,
-    "checked_at": 1797903397
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926146
   },
   "Kinrin": {
-    "in_stock": true,
-    "checked_at": 1797903399
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926147
   },
   "Yugen": {
-    "in_stock": true,
-    "checked_at": 1797903400
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926149
   },
   "Chigi no Shiro": {
-    "in_stock": true,
-    "checked_at": 1797903402
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926150
   },
   "Isuzu": {
-    "in_stock": true,
-    "checked_at": 1797903404
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926151
   },
   "Aoarashi": {
-    "in_stock": true,
-    "checked_at": 1797903405
+    "in_stock": false,
+    "readable": false,
+    "checked_at": 1797926153
   }
 }
