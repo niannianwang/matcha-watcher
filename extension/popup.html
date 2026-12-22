@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Matcha Watcher</title>
+<style>
+body{width:290px;margin:0;padding:18px;background:#dfdbd2;color:#15130f;font:14px/1.45 system-ui,sans-serif}
+h1{font:700 22px/1 Georgia,serif;margin:0 0 14px}label{display:block}
+input[type=text]{width:100%;box-sizing:border-box;padding:9px;margin:4px 0 14px;border:1px solid #15130f;background:#fff;color:#15130f;font:inherit}
+fieldset{border:0;padding:0;margin:0 0 14px;columns:2}legend{padding:0;margin-bottom:4px}
+button{padding:9px 14px;border:1px solid #15130f;border-radius:99px;background:none;font:inherit;cursor:pointer}button:hover{background:#15130f;color:#dfdbd2}
+p{margin:14px 0 0}
+</style>
+<h1>Matcha Watcher</h1>
+<label for="topic">ntfy topic (keep it private)</label><input type="text" id="topic" autocomplete="off">
+<fieldset id="teas"><legend>Teas to watch</legend></fieldset>
+<button id="check">Check now</button> <button id="test">Send test ping</button>
+<p id="status" role="status"></p>
+<script src="stock.js"></script><script src="popup.js"></script>
+</html>

@@ -1,44 +1,48 @@
 # Marukyu Koyamaen Matcha Restock Watcher
 
-Watches the 11 "Principal matcha" products on Marukyu Koyamaen and sends a phone notification the moment any of them comes back in stock.
+Sends a phone notification when matcha from Marukyu Koyamaen comes back in stock. It covers the 11 "Principal matcha" teas.
 
-It checks every couple of hours, runs for free on GitHub Actions, and keeps working when your computer is off.
+## What changed in November 2026
 
-Anyone is welcome to fork this and use it for themselves or directly setup notifications on their device.
+Until November 2026, the shop showed stock on its public product pages. Anyone could see it, so a script on GitHub Actions could check for restocks without an account.
 
-## How it works
+Around November 10, 2026, the shop stopped showing stock to visitors who are not logged in. Public tracking no longer works, so this project is now a Chrome extension. It checks the pages in your own browser, using the shop login you already have there.
 
-1. A scheduled GitHub Actions workflow runs `check_stock.py`.
-2. The script loads each product page and looks for the phrase the site shows when an item is sold out.
-3. It compares the result to `state.json`, which stores what was in or out of stock on the previous run.
-4. If a product flips from out of stock to in stock, it sends a push notification through [ntfy](https://ntfy.sh). You only get notified on a change, never on every run.
-5. The workflow saves the updated `state.json` back to the repo for the next run.
+**If you subscribed to the `koyamaen-matcha` topic in ntfy:** that topic came from the old script, so do not expect restock alerts from it anymore. Use the extension below.
 
-## Setup notification for yourself! (about 5 minutes)
+## Chrome extension
 
-- Install **ntfy** on your phone: [iOS](https://apps.apple.com/us/app/ntfy/id1625396347) or [Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy)
-- Open the app, tap **+**, and subscribe to a topic.
-- Type in koyamaen-matcha
-- Press Subscribe
-- Finally, turn on allow notifcations for ntfy app!
+### Setup (about 5 minutes)
 
-## When it fires
+1. Download this repo (**Code**, then **Download ZIP**) and unzip it.
+2. Log in to [the shop](https://www.marukyu-koyamaen.co.jp/english/shop/account) in Chrome.
+3. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder.
+4. Install **ntfy** on your phone: [iOS](https://apps.apple.com/us/app/ntfy/id1625396347) or [Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy). Subscribe to a new topic with a name that is hard to guess, since anyone who knows the name can read it.
+5. Click the extension icon, enter that topic and pick your teas.
+6. Press **Send test ping**, then **Check now**.
 
-You get a notification titled something like "🍵 Wako is back in stock!". If several products restock at once, you get a single notification listing all of them.
+### How it works
 
-These items sell out fast, so before a restock happens:
+1. Every 30 minutes, Monday to Friday from 9:00 to 18:00 Japan time, it loads the page of each tea you picked.
+2. It reads the stock of every size and compares it to the last check.
+3. If a size went from out of stock to in stock, it sends a notification through [ntfy](https://ntfy.sh) that names the tea and the size.
+4. It also notifies you if the shop logs you out, or if the pages change and it cannot read stock.
 
-- Register and log in at marukyu-koyamaen.co.jp. The site requires an account to buy ([register here](https://www.marukyu-koyamaen.co.jp/english/shop/account)).
-- Save your payment and shipping info in your account so checkout takes seconds.
+Your password is never read or stored. Your topic, your teas and the last known stock stay in your browser. Only the notification text goes to ntfy.
 
-## Customizing this script
+### Good to know
 
-- **Products:** edit the `PRODUCTS` list in `check_stock.py`. Each entry is a name and a product page URL.
-- **Sold out phrase:** if the site ever changes its wording, update `OUT_OF_STOCK_MARKER`. If that phrase stops matching, every product will look in stock, so check this first when you get a burst of false alerts.
-- **Frequency:** change the `cron` line in the workflow file.
+- Your computer has to be awake with Chrome open.
+- Some restocks sell out in less than 30 minutes, so it can miss them.
+- It makes automated page loads with your own shop account. Read the shop's [terms](https://www.marukyu-koyamaen.co.jp/english/shop/terms) and decide if you are comfortable with that. Please keep the checks slow and pick only the teas you want.
 
-## Notes and limitations
+### Customizing
 
-- GitHub's free scheduled jobs are not precise. Expect a delay depending on GitHub's load.
-- The script treats a product page as in stock when the sold out phrase is missing. Some products come in multiple sizes, so it fires when any size becomes buyable.
-- Keep the 1 second pause between requests so the shop's server is not hammered.
+- **Teas:** edit `TEAS` in `extension/stock.js`.
+- **Frequency and hours:** edit the values at the top of `extension/background.js`.
+
+## The original script (August to November 2026)
+
+`check_stock.py` and the workflow in `.github/workflows` are the first version. The script looked for the shop's sold out message on each public page and sent a notification when it disappeared.
+
+When the shop removed that message for logged out visitors, every tea looked in stock. The script now treats a page with no stock status as unknown. It is still here in case the shop makes stock public again.
