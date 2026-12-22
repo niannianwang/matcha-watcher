@@ -1,0 +1,39 @@
+name: Save shop pages (temporary)
+
+# One time job to see what the shop pages look like now. Delete after use.
+on:
+  push:
+    branches: [fix-stock-detection]
+    paths: [".github/workflows/save-shop-pages.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix-stock-detection
+      - name: Save one tea page and the catalog page
+        run: |
+          mkdir -p debug
+          python3 - <<'PY'
+          import check_stock as c
+          base = "https://www.marukyu-koyamaen.co.jp/english/shop/products/"
+          for name, path in [("wako", "1161020c1"), ("catalog", "catalog/matcha/principal")]:
+              try:
+                  page = c.fetch(base + path)
+              except Exception as e:
+                  page = f"FETCH ERROR {e!r}"
+              open(f"debug/{name}.html", "w").write(page)
+              print(name, len(page))
+          PY
+      - name: Commit pages to this branch
+        run: |
+          git config user.name "matcha-watcher-bot"
+          git config user.email "actions@github.com"
+          git add debug
+          git commit -m "Save shop pages for debugging [skip ci]"
+          git push
