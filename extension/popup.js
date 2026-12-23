@@ -1,8 +1,10 @@
 const $ = id => document.getElementById(id);
+const api = globalThis.browser ?? globalThis.chrome;
+const SITES = { origins: ["https://www.marukyu-koyamaen.co.jp/*", "https://ntfy.sh/*"] };
 const DEFAULT_TEAS = ["1161020c1"];
 
-chrome.storage.local.get(["topic", "teas", "status"]).then(({ topic = "", teas, status }) => {
-  if (!teas) chrome.storage.local.set({ teas: teas = DEFAULT_TEAS });
+api.storage.local.get(["topic", "teas", "status"]).then(({ topic = "", teas, status }) => {
+  if (!teas) api.storage.local.set({ teas: teas = DEFAULT_TEAS });
   $("topic").value = topic;
   $("status").textContent = status || "Not checked yet.";
   for (const [id, name] of Object.entries(TEAS)) {
@@ -12,13 +14,18 @@ chrome.storage.local.get(["topic", "teas", "status"]).then(({ topic = "", teas, 
     $("teas").append(label);
   }
 });
-$("topic").addEventListener("input", () => chrome.storage.local.set({ topic: $("topic").value.trim() }));
+$("topic").addEventListener("input", () => api.storage.local.set({ topic: $("topic").value.trim() }));
 $("teas").addEventListener("change", () =>
-  chrome.storage.local.set({ teas: [...document.querySelectorAll("#teas input:checked")].map(b => b.value) }));
+  api.storage.local.set({ teas: [...document.querySelectorAll("#teas input:checked")].map(b => b.value) }));
 
 for (const id of ["check", "test"]) $(id).addEventListener("click", async () => {
+  // Firefox and Zen let you turn site access off, so ask for it if it is missing.
+  if (!(await api.permissions.request(SITES))) {
+    $("status").textContent = "Allow access to the shop and ntfy first.";
+    return;
+  }
   $("status").textContent = id === "check" ? "Checking..." : "Sending...";
-  const res = await chrome.runtime.sendMessage(id);
-  const { status } = await chrome.storage.local.get("status");
+  const res = await api.runtime.sendMessage(id);
+  const { status } = await api.storage.local.get("status");
   $("status").textContent = !res.ok ? res.error : id === "check" ? status : "Sent. Check your phone.";
 });

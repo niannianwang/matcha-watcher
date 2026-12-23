@@ -1,14 +1,16 @@
-importScripts("stock.js");
+// Chrome loads this file as a service worker. Firefox and Zen load stock.js from the manifest.
+if (typeof importScripts === "function") importScripts("stock.js");
+const api = globalThis.browser ?? globalThis.chrome;
 
 const SHOP = "https://www.marukyu-koyamaen.co.jp/english/shop/products/";
 const CHECK_EVERY_MINUTES = 30;
 const PAUSE_MS = 4000; // wait between pages, to go easy on the shop
 const OPEN_HOUR = 9, CLOSE_HOUR = 18; // Japan time, Monday to Friday
 
-chrome.runtime.onInstalled.addListener(schedule);
-chrome.runtime.onStartup.addListener(schedule);
-chrome.alarms.onAlarm.addListener(() => { if (shopHours(new Date())) return checkAll(); });
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+api.runtime.onInstalled.addListener(schedule);
+api.runtime.onStartup.addListener(schedule);
+api.alarms.onAlarm.addListener(() => { if (shopHours(new Date())) return checkAll(); });
+api.runtime.onMessage.addListener((msg, _sender, reply) => {
   const job = { check: checkAll, test: () => push("🍵 Test ping", "Matcha Watcher can reach your phone.", SHOP + "1161020c1") }[msg];
   if (!job) return;
   job().then(() => reply({ ok: true }), e => reply({ ok: false, error: e.message }));
@@ -16,7 +18,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 });
 
 function schedule() {
-  chrome.alarms.create("check", { delayInMinutes: 1, periodInMinutes: CHECK_EVERY_MINUTES });
+  api.alarms.create("check", { delayInMinutes: 1, periodInMinutes: CHECK_EVERY_MINUTES });
 }
 
 function shopHours(now) {
@@ -32,29 +34,45 @@ function checkAll() {
 }
 
 async function doCheck() {
-  const { teas = [], stock = {}, problem = "" } = await chrome.storage.local.get(["teas", "stock", "problem"]);
+  const { teas = [], inStock = {}, problem = "" } = await api.storage.local.get(["teas", "inStock", "problem"]);
   if (!teas.length) return save({ status: "Pick at least one tea." });
-  let unreadable = 0;
+  const back = [];
+  let unreadable = 0, failed = 0, lastError;
   for (const id of teas) {
-    const page = await (await fetch(SHOP + id, { credentials: "include", cache: "no-store" }).then(okOrThrow)).text();
+    if (id !== teas[0]) await new Promise(r => setTimeout(r, PAUSE_MS));
+    let page;
+    try {
+      page = await (await fetch(SHOP + id, { credentials: "include", cache: "no-store" }).then(okOrThrow)).text();
+    } catch (e) {
+      failed++; lastError = e; // keep what we knew about this tea and try again next time
+      continue;
+    }
     const result = readStock(page);
     if (result.loggedOut) {
-      if (problem !== "login") await push("Matcha Watcher is logged out", "Log in to the shop in Chrome to keep getting alerts.", SHOP + id);
+      if (problem !== "login") await push("Matcha Watcher is logged out", "Log in to the shop in this browser to keep getting alerts.", SHOP + id);
       return save({ problem: "login", status: "Logged out. Log in to the shop in this browser." });
     }
-    if (!result.sizes.length || result.sizes.some(s => s.inStock === null)) unreadable++;
-    const back = result.sizes.filter(s => s.inStock && !stock[s.sku]);
-    if (back.length) await push(`🍵 ${TEAS[id]} is back in stock!`, back.map(s => s.size).join(", "), SHOP + id);
-    for (const s of result.sizes) if (s.inStock !== null) stock[s.sku] = s.inStock;
-    await save({ stock }); // saved only after the ping worked, so a failed ping retries
-    if (id !== teas.at(-1)) await new Promise(r => setTimeout(r, PAUSE_MS));
+    // A tea is in stock if any size is. It is sold out only if every size says so.
+    const now = result.sizes.some(s => s.inStock) ? true
+      : result.sizes.length && result.sizes.every(s => s.inStock === false) ? false : null;
+    if (now === null) { unreadable++; continue; }
+    if (now && !inStock[id]) back.push(id);
+    inStock[id] = now;
   }
-  if (unreadable === teas.length) {
+  if (failed === teas.length) throw lastError;
+  if (unreadable && unreadable + failed === teas.length) {
     if (problem !== "layout") await push("Matcha Watcher cannot read the shop", "The page layout may have changed.", SHOP + teas[0]);
     return save({ problem: "layout", status: "Could not read stock. The page layout may have changed." });
   }
-  const now = Object.values(stock).filter(Boolean).length;
-  return save({ problem: "", status: `Checked ${new Date().toLocaleString()}. Sizes in stock: ${now}.` });
+  // One ping per check, worded like the original script.
+  if (back.length === 1) {
+    await push(`🍵 ${TEAS[back[0]]} is back in stock!`, `${TEAS[back[0]]} just restocked on Marukyu Koyamaen. Go go go!`, SHOP + back[0]);
+  } else if (back.length) {
+    await push(`🍵 ${back.length} matcha products restocked!`, `Back in stock: ${back.map(id => TEAS[id]).join(", ")}`, SHOP + "catalog/matcha/principal");
+  }
+  const names = teas.filter(id => inStock[id]).map(id => TEAS[id]).join(", ") || "none";
+  // Saved only after the ping worked, so a failed ping is sent again next time.
+  return save({ inStock, problem: "", status: `Checked ${new Date().toLocaleString()}. In stock: ${names}.` });
 }
 
 function okOrThrow(res) {
@@ -62,14 +80,14 @@ function okOrThrow(res) {
   return res;
 }
 
-function save(values) { return chrome.storage.local.set(values); }
+function save(values) { return api.storage.local.set(values); }
 
 async function push(title, message, click) {
-  const { topic } = await chrome.storage.local.get("topic");
+  const { topic } = await api.storage.local.get("topic");
   if (!topic) throw new Error("Set your ntfy topic first.");
   await fetch("https://ntfy.sh/", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ topic, title, message, click, priority: 5, tags: ["tea"] }),
+    body: JSON.stringify({ topic, title, message, click, priority: 5, tags: ["tea", "rotating_light"] }),
   }).then(okOrThrow);
 }
