@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Matcha Watcher",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Checks Marukyu Koyamaen stock with your own login and pings your phone through ntfy.",
   "permissions": [
     "alarms",

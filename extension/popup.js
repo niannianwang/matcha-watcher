@@ -18,6 +18,10 @@ $("topic").addEventListener("input", () => api.storage.local.set({ topic: $("top
 $("teas").addEventListener("change", () =>
   api.storage.local.set({ teas: [...document.querySelectorAll("#teas input:checked")].map(b => b.value) }));
 
+api.storage.onChanged.addListener(changes => {
+  if (changes.progress) $("status").textContent = changes.progress.newValue;
+});
+
 for (const id of ["check", "test"]) $(id).addEventListener("click", async () => {
   // Firefox and Zen let you turn site access off, so ask for it if it is missing.
   if (!(await api.permissions.request(SITES))) {
@@ -25,7 +29,8 @@ for (const id of ["check", "test"]) $(id).addEventListener("click", async () => 
     return;
   }
   $("status").textContent = id === "check" ? "Checking..." : "Sending...";
-  const res = await api.runtime.sendMessage(id);
+  const res = await api.runtime.sendMessage(id).catch(() => null) ??
+    { ok: false, error: "The check was stopped before it finished. Press Check now to try again." };
   const { status } = await api.storage.local.get("status");
   $("status").textContent = !res.ok ? res.error : id === "check" ? status : "Sent. Check your phone.";
 });

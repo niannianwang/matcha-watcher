@@ -40,9 +40,12 @@ async function doCheck() {
   let unreadable = 0, failed = 0, lastError;
   for (const id of teas) {
     if (id !== teas[0]) await new Promise(r => setTimeout(r, PAUSE_MS));
+    // Firefox and Zen stop a background script after 30 quiet seconds. This call resets that timer.
+    await api.runtime.getPlatformInfo();
+    await save({ progress: `Checking ${TEAS[id]} (${teas.indexOf(id) + 1} of ${teas.length})...` });
     let page;
     try {
-      page = await (await fetch(SHOP + id, { credentials: "include", cache: "no-store" }).then(okOrThrow)).text();
+      page = await (await fetch(SHOP + id, { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(20000) }).then(okOrThrow)).text();
     } catch (e) {
       failed++; lastError = e; // keep what we knew about this tea and try again next time
       continue;
